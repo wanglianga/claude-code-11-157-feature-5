@@ -1,6 +1,24 @@
 import { useNavigate } from 'react-router-dom'
 import { get, MS_STATUS_COLOR } from '../api'
 import { Banner, Empty, Loading, StatusPill, useAsync } from '../components/ui'
+import { edOverview } from '../discussion'
+
+function DiscDutyStrip() {
+  const nav = useNavigate()
+  const { data } = useAsync(() => edOverview(), [])
+  return (
+    <div className="disc-entry-strip disc-duty-strip" onClick={() => nav('/editor/discussion')}>
+      <div>
+        <b>文章讨论值班队列</b>
+        <div className="small muted">
+          先审后发：全部新帖与作者回复逐条人工处理；举报暂隐、补证申辩、段落更正与可见台账在此办理。
+          {data && <> 当前待审 <b>{data.pending_posts}</b>（规则命中 {data.flagged_pending_posts}）· 未决举报 <b>{data.open_reports}</b> · 更正申请 <b>{data.pending_corrections}</b></>}
+        </div>
+      </div>
+      <button className="btn btn-primary btn-sm" type="button" onClick={(e) => { e.stopPropagation(); nav('/editor/discussion') }}>进入值班队列 →</button>
+    </div>
+  )
+}
 
 export default function EditorDashboard() {
   const nav = useNavigate()
@@ -11,6 +29,7 @@ export default function EditorDashboard() {
         <h1>责任编辑工作台</h1>
         <p>仅显示当前分派给我的稿件；责任编辑变更后，原编辑的访问权限即时回收。</p>
       </div>
+      <DiscDutyStrip />
       {error && <Banner kind="error">{error}</Banner>}
       {loading ? <Loading /> : !data?.manuscripts.length ? <Empty text="当前没有分派给我的稿件。" /> : (
         <div className="item-list">

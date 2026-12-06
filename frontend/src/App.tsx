@@ -2,33 +2,51 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import type { ReactNode } from 'react'
 import { useAuth } from './auth'
 import { Button } from './components/ui'
+import InboxBell from './components/InboxBell'
 import Login from './pages/Login'
 import CalendarPage from './pages/CalendarPage'
 import AuthorDashboard from './pages/AuthorDashboard'
 import AuthorDetail from './pages/AuthorDetail'
+import AuthorReplyPage from './pages/AuthorReplyPage'
 import EditorDashboard from './pages/EditorDashboard'
 import EditorDetail from './pages/EditorDetail'
+import EditorDutyQueuePage from './pages/EditorDutyQueuePage'
 import ReviewerDashboard from './pages/ReviewerDashboard'
 import ReviewerDetail from './pages/ReviewerDetail'
 import ChiefDashboard from './pages/ChiefDashboard'
 import ChiefWorkspace from './pages/ChiefWorkspace'
+import DiscussionPage from './pages/DiscussionPage'
+import ReportDefensePage from './pages/ReportDefensePage'
+import InboxPage from './pages/InboxPage'
 
 const HOME_BY_ROLE: Record<string, string> = {
   author: '/author',
   editor: '/editor',
   reviewer: '/reviewer',
   chief: '/chief',
+  reader: '/discussion',
 }
+
+const ALL_ROLES = ['author', 'editor', 'reviewer', 'chief', 'reader']
 
 function TopNav() {
   const { user, logout } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
   if (!user) return null
-  const links: { to: string; label: string; roles: string[] }[] = [
+  const links: { to: string; label: string; roles: string[]; match?: string[] }[] = [
     { to: HOME_BY_ROLE[user.role], label: '我的工作台', roles: [user.role] },
-    { to: '/calendar', label: '模拟日历 / 时间线', roles: ['author', 'editor', 'reviewer', 'chief'] },
+    { to: '/discussion', label: '公开讨论', roles: ALL_ROLES, match: ['/discussion'] },
+    { to: '/discussion/reports', label: '举报与申辩', roles: ALL_ROLES, match: ['/discussion/reports'] },
+    { to: '/inbox', label: '站内提醒', roles: ALL_ROLES, match: ['/inbox'] },
+    { to: '/author/discussion', label: '讨论逐项答复', roles: ['author'] },
+    { to: '/editor/discussion', label: '讨论值班队列', roles: ['editor'] },
+    { to: '/calendar', label: '模拟日历 / 时间线', roles: ALL_ROLES },
   ]
+  const isActive = (l: { to: string; match?: string[] }) => {
+    const prefixes = l.match || [l.to]
+    return prefixes.some((p: string) => (p === '/discussion' ? loc.pathname === '/discussion' : loc.pathname.startsWith(p)))
+  }
   return (
     <header className="topbar">
       <div className="brand-mark">
@@ -37,11 +55,12 @@ function TopNav() {
       </div>
       <nav className="topnav">
         {links.filter((l) => l.roles.includes(user.role)).map((l) => (
-          <a key={l.to} href={`#${l.to}`} className={loc.pathname.startsWith(l.to) && l.to !== '/calendar' ? 'active' : loc.pathname === l.to ? 'active' : ''}>
+          <a key={l.to} href={`#${l.to}`} className={isActive(l) ? 'active' : ''}>
             {l.label}
           </a>
         ))}
       </nav>
+      <InboxBell />
       <div className="topuser">
         <div>
           <div className="uname">{user.display_name}</div>
@@ -91,11 +110,17 @@ export default function App() {
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/calendar" element={<RequireAuth><CalendarPage /></RequireAuth>} />
 
+      <Route path="/discussion" element={<RequireAuth><DiscussionPage /></RequireAuth>} />
+      <Route path="/discussion/reports" element={<RequireAuth><ReportDefensePage /></RequireAuth>} />
+      <Route path="/inbox" element={<RequireAuth><InboxPage /></RequireAuth>} />
+
       <Route path="/author" element={<RequireAuth roles={['author']}><AuthorDashboard /></RequireAuth>} />
       <Route path="/author/manuscripts/:id" element={<RequireAuth roles={['author']}><AuthorDetail /></RequireAuth>} />
+      <Route path="/author/discussion" element={<RequireAuth roles={['author']}><AuthorReplyPage /></RequireAuth>} />
 
       <Route path="/editor" element={<RequireAuth roles={['editor']}><EditorDashboard /></RequireAuth>} />
       <Route path="/editor/manuscripts/:id" element={<RequireAuth roles={['editor']}><EditorDetail /></RequireAuth>} />
+      <Route path="/editor/discussion" element={<RequireAuth roles={['editor']}><EditorDutyQueuePage /></RequireAuth>} />
 
       <Route path="/reviewer" element={<RequireAuth roles={['reviewer']}><ReviewerDashboard /></RequireAuth>} />
       <Route path="/reviewer/assignments/:id" element={<RequireAuth roles={['reviewer']}><ReviewerDetail /></RequireAuth>} />

@@ -9,17 +9,17 @@ from fastapi.staticfiles import StaticFiles
 
 from app import config
 from app.database import init_db
-from app.routers import author, auth, chief, demo, editor, reviewer
+from app.routers import author, auth, chief, demo, discussion, editor, reviewer
 from app.services import WorkflowError
 
 app = FastAPI(
     title="学术期刊投稿与编务平台（本地虚构演示）",
     description=(
-        "供通讯作者、责任编辑、审稿人、主编操作的投稿与编务系统。"
+        "供通讯作者、责任编辑、审稿人、主编与实名读者操作的投稿、编务与公开讨论系统。"
         "FastAPI + SQLite 持久化，React + TypeScript 界面；数据均为虚构，"
         "不连接邮箱或论文数据库，不做自动学术评价。"
     ),
-    version="1.0.0",
+    version="1.1.0",
 )
 
 app.add_middleware(
@@ -40,13 +40,16 @@ def _startup():
     db = SessionLocal()
     try:
         seed_all(db)
+        # 文章公开讨论与值班办理演示世界（幂等；挂在 J2026-001 上的独立公开文章样本）
+        from app.discussion_seed import seed_discussion_world
+        seed_discussion_world(db)
     finally:
         db.close()
 
 
 @app.exception_handler(WorkflowError)
 async def workflow_error_handler(_: Request, exc: WorkflowError):
-    return JSONResponse(status_code=exc.status, content={"detail": exc.message})
+    return JSONResponse(status_code=exc.status, content={"detail": exc.message, **(exc.data or {})})
 
 
 @app.exception_handler(RequestValidationError)
@@ -65,6 +68,8 @@ app.include_router(author.router)
 app.include_router(editor.router)
 app.include_router(reviewer.router)
 app.include_router(chief.router)
+app.include_router(discussion.router)
+app.include_router(discussion.editor_router)
 
 
 # 生产/容器形态：由同一进程托管 React 构建产物（HashRouter，任意路径均可）

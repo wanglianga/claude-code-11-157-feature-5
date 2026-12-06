@@ -16,6 +16,11 @@
 - 作者撤稿后不再接收新正式意见，未完邀约/任务关闭；退出任务的晚交明确归属并标非正规；已开放内容保留交付说明，不宣称能远程收回。
 - 主编可变更责任编辑，**旧编辑对该稿的接口权限即时回收**。
 - 内置**可推进模拟日历**，所有业务时间戳由模拟时钟产生，可确定性复现“第2日合并建议 → 第3日试改 → 第5日保留意见与主编裁决 → 第6日正式返修 → 第8日新轮接收”的样例时序。
+- **文章公开讨论与编辑值班（本题新增）**：在已接收稿件 J2026-001 上挂独立公开文章样本 `ART-J2026-001`（12 个带稳定段落号的正文段）。读者用本地实名绑定账号（`reader_su` 等 4 个读者账号）公开署名发帖，可引用文章段落或已有帖子、可把方法问题拆成条目；只有账号命中**该文作者表**（`article_authors` + 稿件通讯作者）才显示“作者答复”标记，审稿账号 `rev_wang` 冒称作者也不会获得标记。
+- **内容准入采用“先审后发”一种方式**：全部新帖、跟帖与作者逐项答复（含更正申请）都先进入值班编辑队列，人工逐条处理通过后才公开；服务端只对**虚构禁发标记**（`〔禁发：公开电话/住址/攻击性辱骂/保密审稿片段〕`）、明确手机号、少量辱骂词与“自称作者”做确定性标记高亮，不接模型识别未知违规。公开规则准确写明等待与风险：值班 `09:00–17:00`，19:00 合法问题次日 09:00 才公开（等待 14 小时），19:10 无标记但需人工辨认的保密审稿跟帖次日 09:00 被驳回、**从未公开**；每次公开/暂隐/恢复/移除都写**可见起止区间**，提醒投递到具体站内收件箱（陈砚秋、顾怀瑾）并留台账，不宣称删除后所有人遗忘。
+- **举报—暂隐—申辩—处置闭环**：举报可申请先行暂隐争议帖（暂隐≠确认违规）；举报人与举报人私密证明仅授权编辑可见，普通读者的举报列表只含自己的单据；发帖者可补证申辩，编辑恢复时仍是原帖、保原顺序；暂隐期间相同内容重复投稿被服务端 409 拦截。公开帖后删不级联删除引用它的合法回复，公开树以**带处置原因的占位**保留结构，原内容仅编辑审计台账可见。
+- **段落更正办理**：作者可对编号段落提交更正文段申请，值班编辑核准后更新现文并留旧文快照；旧讨论帖继续引用发言当时原文并显示“段落已更正”提示，不把读者旧引文悄悄重挂为对新结论的评价。
+- 交付四个界面：**读者讨论页**（`#/discussion`）、**作者逐项答复与更正页**（`#/author/discussion`）、**举报与申辩页**（`#/discussion/reports`）、**编辑值班队列**（`#/editor/discussion`，含队列/举报/更正/审计台账四个页签），另有全局**站内收件箱**（`#/inbox`，顶栏铃铛未读计数）。
 
 ---
 
@@ -24,13 +29,13 @@
 仓库已包含多阶段 `Dockerfile` 与 `docker-compose.yml`（交付物要求的一键启动配置）：
 
 ```bash
-# 在仓库根目录 /workspace/157
+# 在仓库根目录 /workspace/157-feature-5
 docker compose up --build
 # 浏览器打开 http://localhost:8080
 # 数据保存在命名卷 journal-data（容器内 /data/journal.db）；首次启动自动播种虚构样例
 ```
 
-> 当前验证环境未安装 Docker CLI，因此镜像构建未在本机执行；后端与前端均已在宿主机用等价命令实际验证（见“五、已执行的验证”）。Dockerfile 语法与 Compose YAML 已校验。
+> 当前验证环境未安装 Docker CLI，因此镜像构建未在本机执行；后端与前端均已在宿主机用等价命令实际验证（见“六、验证方式与已实际执行的验证结果”，含 `scripts/verify.sh` 一键全绿）。Dockerfile 语法与 Compose YAML 已校验。
 
 停止：`docker compose down`；清空样例数据：`docker compose down -v`。
 
@@ -45,7 +50,7 @@ docker compose up --build
 ### 1. 后端（端口 8000）
 
 ```bash
-cd /workspace/157/backend
+cd /workspace/157-feature-5/backend
 /opt/python-3.12/bin/python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 
@@ -60,7 +65,7 @@ cd /workspace/157/backend
 ### 2. 前端（开发服务器，端口 5173，代理 /api → 8000）
 
 ```bash
-cd /workspace/157/frontend
+cd /workspace/157-feature-5/frontend
 /opt/node-22/bin/npm install --registry=https://registry.npmmirror.com
 /opt/node-22/bin/npm run dev
 # 打开 http://localhost:5173
@@ -69,15 +74,15 @@ cd /workspace/157/frontend
 ### 3. 前端生产构建（可选；构建后后端 8000 即同源托管整套界面）
 
 ```bash
-cd /workspace/157/frontend
+cd /workspace/157-feature-5/frontend
 /opt/node-22/bin/npm run build   # 产物在 frontend/dist
 # 然后重启后端，访问 http://127.0.0.1:8000 即为完整应用
 ```
 
-也可以直接运行根目录的验证脚本（自动跑后端测试 + 黄金走查 + 前端构建）：
+也可以直接运行根目录的验证脚本（自动跑后端 24 个 pytest 用例 + 黄金走查 73 项 + 讨论走查 133 项 + 前端类型检查/构建）：
 
 ```bash
-bash /workspace/157/scripts/verify.sh
+bash /workspace/157-feature-5/scripts/verify.sh
 ```
 
 ---
@@ -97,6 +102,12 @@ bash /workspace/157/scripts/verify.sh
 | `rev_zhao` | 审稿人（拒绝补人） | 赵启铭 | 北辰大学计算机学院；人机交互/可视化评估 |
 | `rev_sun` | 审稿人（作者回避表） | 孙岚 | 西江财经大学统计学院；与作者同基金项目 |
 | `rev_he` | 审稿人（作者回避表） | 何静姝 | 墨川出版社；曾与作者合写教材 |
+| `reader_su` | 实名读者（讨论主演） | 苏晚晴 | 清江大学数据科学学院博士研究生；19:00 合法方法提问、举报发起人 |
+| `reader_lu` | 实名读者 | 陆知行 | 临川师范大学传播学院青年教师；19:10 保密意见跟帖、自我举报 |
+| `reader_jiang` | 实名读者 | 江离 | 《知识传播评论》编辑部；暂隐帖补证申辩后恢复、嵌套合法回复 |
+| `reader_meng` | 实名读者 | 孟青 | 岳州市图书馆馆员；父帖辱骂/住址被删演示、禁发标记样本 |
+
+> 讨论区另有两个关键身份对照：`linzy`（林知远）是 `ART-J2026-001` 作者表中唯一作者，其答复显示“作者答复”标记；`rev_wang`（王佩珊）是主任务第 1 轮审稿人 A，**不在该文作者表**，在讨论区冒称“我就是本文作者林知远”时，系统照常公开其普通评论但 `author_verified=false` 并显示身份不符提示，编辑审计台账可见其审稿角色。
 
 样例稿：**J2026-001《科研论文中图表的证据功能与可读性评估——基于120篇信息可视化论文的混合研究》**，
 研究方向“信息可视化与学术传播”，附 `图1 概念框架`、`图2 数据流程`、`表1 图表类型分布` 清单；
@@ -131,101 +142,178 @@ bash /workspace/157/scripts/verify.sh
 
 ---
 
-## 五、验证方式与已实际执行的验证结果
+## 五、文章讨论与编辑值班走查剧本（本题新增）
+
+讨论演示世界在**后端启动时自动幂等播种**（`app/discussion_seed.py`）：4 个实名读者账号、`ART-J2026-001` 的 12 个编号段落、T1–T6 预置讨论与处置记录、3 张举报单、27 条收件箱提醒。也可在讨论页点“一键载入讨论演示数据”（`POST /api/discussion/bootstrap-demo`），或用 `python -m app.seed --reset` 后重启服务（重置接口会一并重建讨论世界）。
+
+**推荐一键复跑（含真实断言）**：
+
+```bash
+cd /workspace/157-feature-5/backend
+.venv/bin/python ../scripts/discussion_walkthrough.py
+# 先跑 73 项黄金评审剧本把 J2026-001 带到“已录用”，再跑 60 项讨论断言，合计 133 项检查全部通过
+```
+
+对正在运行的服务做真实 HTTP 走查：
+
+```bash
+cd /workspace/157-feature-5/backend
+JOURNAL_DB_PATH=data/live_disc.db .venv/bin/python -m uvicorn app.main:app --port 8010 &
+.venv/bin/python ../scripts/live_discussion_walkthrough.py http://127.0.0.1:8010
+# 结果：LIVE HTTP 讨论走查：60 项检查，失败 0 项
+```
+
+**手工点击剧本**（配合顶栏“模拟日历”或直接用脚本时间）：
+
+1. **读者讨论页**（`reader_su` 登录 → 顶栏“公开讨论” `#/discussion`）：顶部蓝色规则卡完整说明“先审后发”的等待与风险；左侧是 ART-J2026-001 标题/摘要/作者表与投稿框（可选段落引用、可添加“问题条目”）；右侧是 12 个段落号（可展开/引用，第 8 段带“已更正”标记）。讨论树中可见：苏晚晴对第 8 段 r=0.62 的两条目提问 → 林知远两条带“✓ 作者答复”标记的逐项答复（分别标注“答复条目 1/2”）→ 江离引用作者答复的嵌套跟帖。
+2. **19:00/19:10/次日 09:00 时序**（自动化在 `tests/test_discussion.py::test_timing_scenario_records_exact_windows_and_reminders` 与讨论走查中确定性复现）：把模拟时钟跳到 `2026-03-10T19:00`，`reader_su` 发合法方法问题（状态“待值班审看”，公开树不可见，提醒进入 `editor_chen` 与 `editor_gu` 收件箱）；跳到 `19:10`，`reader_lu` 跟帖引用含保密标记串 `SECRET_WANG_CONFIDENTIAL_9X2K` 的刊前保密意见——**不含任何虚构禁发标记，规则零命中**；跳到 `2026-03-11T09:00`，`editor_chen` 在 `#/editor/discussion` 待审队列分别“通过”与“驳回（保密审稿片段）”。审计台账记录：合法问题可见区间 `03-11 09:00 → 至今`，距提交恰为 **14 小时**；保密跟帖**无任何可见区间**；苏晚晴收到公开提醒、陆知行收到含原因的驳回提醒；提醒表列出收件人陈砚秋、顾怀瑾。
+3. **嵌套回复后父帖删除**：讨论树中 `#7` 是灰色占位“该楼层已被值班编辑移除”，原因写明“含攻击性辱骂与公开住址（东校区 7 号楼 302 室）”；其下 `#8`（江离）、`#9`（苏晚晴）两条合法回复仍按层级保留；公开树全文扫描不到住址/辱骂原文，而编辑审计台账中 `#7` 原内容与 remove 流水（操作人陈砚秋）完整留档。
+4. **匿名审稿账号冒认作者**：`rev_wang`（王佩珊，审稿人角色）的楼层 `#10` 公开展示但无作者标记，下方橙色提示“该账号未在本文作者表中登记，其正文自称作者的说法不予采信”；编辑队列/审计中可见其账号角色与 `identity_mismatch` 标记。现场再发一条“我是本文作者林知远…”并经编辑通过，公开 DTO 仍 `author_verified=false`。
+5. **举报自己与他人的可见范围**：`reader_su` 在楼层点“举报”（选类别、填说明、可填仅编辑可见的私密证明、勾选“申请先行暂停”）；`#/discussion/reports` 的“我的举报”只列本人单据（苏含 #2/#3，陆只含自我举报 #1）；读者访问 `/api/discussion/editor/*` 一律 403；`editor_chen` 在值班队列“举报”页可见举报人身份、私密证明、被举报原帖全文与申辩。
+6. **暂隐期间重复投稿 + 补证申辩 + 恢复**：对任一公开帖举报并勾选暂停 → 帖子立即“暂隐待判”并从公开树消失；同一发帖者用完全相同内容再次投稿得到 **409 `duplicate_post`**（指向原帖，不产生新楼层）；发帖者在“举报与申辩 → 我的帖子被处置/申辩”提交补证材料；编辑在举报办理弹窗选“不成立 + 恢复原帖” → 原帖同 id 回到树中、顺序不变，“我的投稿”可见两段可见区间（公开→暂隐闭合→再公开）。预置世界的 `#6`（江离）已完整演过这一闭环（含 14:10 重复拦截流水与 14:30 申辩）。
+7. **段落更正保全旧引文**：`linzy` 在 `#/author/discussion` 对第 11 段提交更正 → `editor_chen` 在“更正”页核准；或直接看预置的第 8 段更正（r=0.62→r=0.58，2026-03-12 核准）：苏晚晴 `#1` 引用卡仍显示发言当时原文“…显著正相关（r=0.62）”，同时橙色提示“该段已于 … 获准更正”并可展开更正前后全文；苏收到 `paragraph_corrected` 提醒。系统不会把旧引文改写为新结论。
+8. **编辑值班队列与审计台账**（`editor_chen`，`#/editor/discussion`）：顶部五个计数卡；四个页签——待审帖子（含规则命中红标、身份不符预警、通过/驳回/暂隐/恢复/移除，处置原因必填）、举报处置（证据盒、申辩、判定+帖子动作弹窗）、更正办理（新旧文本对照）、审计台账（每帖可见起止区间、全部处置流水、**提醒投递记录表含收件人姓名/类型/时间/已读**）。
+9. **收件箱**：顶栏 ✉ 铃铛带未读数（30 秒轮询）；`#/inbox` 列出排队、审看结果、举报结论、申辩、重复拦截、更正等提醒，点击单条已读或全部已读；不能读取他人提醒（404）。
+
+---
+
+## 六、验证方式与已实际执行的验证结果
 
 所有验证均在本容器内真实执行（Python 虚拟环境 + Node 构建），结论只记录实际跑过的命令与结果。
 
-1. **后端自动化测试**（pytest，含并发、权限、状态机、安全隔离）：
+1. **后端自动化测试**（pytest，含并发、权限、状态机、安全隔离与讨论域规则）：
 
    ```bash
-   cd /workspace/157/backend
+   cd /workspace/157-feature-5/backend
    .venv/bin/python -m pytest tests/ -q
-   # 结果：13 passed（约 17s）
+   # 结果：24 passed（约 35–45s）
    ```
 
    覆盖：黄金剧本 73 项断言（`test_golden.py`）、最后一席并发竞争与幂等（`test_seat_race.py`）、
    超时/撤回、退出补席与晚交归属、失效已开放报告的可见性与必答项排除、决定前撤稿、
-   编辑换人 403 回收、审稿人匿名视图与时间线脱敏、匿名门硬拦截、时钟不可回退。
+   编辑换人 403 回收、审稿人匿名视图与时间线脱敏、匿名门硬拦截、时钟不可回退；
+   讨论域 11 个用例（`test_discussion.py` 10 个 + `test_discussion_flow.py` 1 个）覆盖：
+   读者账号与 12 段文章样本、先审后发与禁发标记命中、**19:00/19:10/次日09:00 精确 14 小时窗口与提醒收件人台账**、
+   作者标记严格按作者表（含 rev_wang 冒认）、举报自己/他人可见范围与编辑证据隔离、
+   暂隐→409 重复投稿→申辩→恢复原帖与双区间、父帖删除占位不级联、更正保全旧引文、收件箱已读与跨用户 404、
+   编辑角色 403 与驳回原因必填；`test_discussion_flow.py` 在真实黄金流程到达 accepted 后复跑合计 133 项（黄金 73 + 讨论 60）断言。
 
 2. **黄金样例端到端走查（ASGI TestClient，独立 SQLite）**：
 
    ```bash
-   cd /workspace/157/backend
+   cd /workspace/157-feature-5/backend
    .venv/bin/python ../scripts/walkthrough.py
    # 结果：总计 73 项检查，失败 0 项，退出码 0（逐日打印第1→8日操作与断言）
    ```
 
-3. **真实 HTTP 栈走查**（uvicorn + httpx 适配，独立 8001 端口与数据库）：
+3. **讨论功能端到端走查（ASGI TestClient，先黄金后讨论，同一剧本 Flow）**：
 
    ```bash
+   cd /workspace/157-feature-5/backend
+   .venv/bin/python ../scripts/discussion_walkthrough.py
+   # 结果：黄金 73 + 讨论 60 = 133 项检查全部通过，讨论走查总计 133 项，失败 0 项，退出码 0
+   ```
+
+4. **真实 HTTP 栈走查**（uvicorn + httpx 适配）：
+
+   ```bash
+   # 黄金剧本（8001）
    JOURNAL_DB_PATH=data/live_check.db .venv/bin/python -m app.seed --reset
    JOURNAL_DB_PATH=data/live_check.db .venv/bin/python -m uvicorn app.main:app --port 8001 &
    .venv/bin/python ../scripts/live_walkthrough.py http://127.0.0.1:8001
    # 结果：LIVE HTTP 走查：73 项检查，失败 0 项
+
+   # 讨论剧本（8010，服务启动自动播种讨论世界；前端 dist 由同一进程同源托管）
+   JOURNAL_DB_PATH=data/live_disc.db .venv/bin/python -m uvicorn app.main:app --port 8010 &
+   .venv/bin/python ../scripts/live_discussion_walkthrough.py http://127.0.0.1:8010
+   # 结果：LIVE HTTP 讨论走查：60 项检查，失败 0 项
+   # 另实测 GET /api/health→200、GET /→构建后 index.html、/assets/index-*.js→200（约 303 kB）
    ```
 
-4. **前端类型检查 + 生产构建**：
+5. **前端类型检查 + 生产构建**：
 
    ```bash
-   cd /workspace/157/frontend
+   cd /workspace/157-feature-5/frontend
    /opt/node-22/bin/npm run build
-   # 结果：tsc 严格检查通过；vite 构建成功
-   #   dist/index.html 0.41 kB；assets/index-*.css 16.54 kB；assets/index-*.js 235.29 kB（gzip 76.26 kB）
+   # 结果：tsc 严格检查（--noEmit）通过；vite 构建成功（56 modules）
+   #   dist/index.html 0.42 kB；assets/index-*.css 29.68 kB（gzip 6.53 kB）；
+   #   assets/index-*.js 283.94 kB（gzip 92.70 kB）
    ```
 
-5. **实时服务冒烟**：启动 `uvicorn app.main:app --port 8000` 后实测：
-   `GET /api/health` → 200；`GET /` → 返回构建后的 `index.html`；`/assets/index-*.js` → 200；
-   `POST /api/auth/login`（linzy/chief_zhou）→ 签发令牌；`GET /api/author/manuscripts`、`GET /api/chief/editors` 带令牌返回正确数据。
+6. **一键复跑**（pytest 24 用例 + 黄金走查 + 讨论走查 + 前端构建，已在本容器实际执行，末尾输出 `VERIFY_ALL_OK`、退出码 0）：
 
-一键复跑上述 1、2、4：`bash /workspace/157/scripts/verify.sh`。
+   ```bash
+   bash /workspace/157-feature-5/scripts/verify.sh
+   ```
+
+   > Docker：本环境未安装 Docker CLI，未在本机执行镜像构建；`Dockerfile`/`docker-compose.yml` 未因本题改动，
+   > 新增后端模块随 `COPY backend/ ./`、新增前端页面随 `COPY frontend/ ./` 进入同一多阶段镜像，
+   > 启动时 `main.py` 自动建表并幂等播种基础样例与讨论演示世界。Compose 映射宿主 8080 → 容器 8000。
 
 ---
 
-## 六、目录结构
+## 七、目录结构
 
 ```
-/workspace/157
+/workspace/157-feature-5
 ├── Dockerfile                  # 多阶段：node 构建 React → python 运行 FastAPI
 ├── docker-compose.yml          # 一键启动（宿主 8080 → 容器 8000，命名卷持久化）
 ├── .dockerignore / .gitignore
 ├── README.md
 ├── scripts/
-│   ├── walkthrough.py          # 黄金剧本（TestClient，逐日日志 + 73 断言）
-│   ├── live_walkthrough.py    # 对真实 uvicorn 的 HTTP 走查适配器
-│   └── verify.sh              # 一键复跑测试/走查/前端构建
+│   ├── walkthrough.py          # 黄金评审剧本（TestClient，73 断言）
+│   ├── discussion_walkthrough.py# 讨论剧本（先黄金后讨论，合计 133 断言）
+│   ├── live_walkthrough.py     # 对真实 uvicorn 的黄金 HTTP 走查适配器
+│   ├── live_discussion_walkthrough.py # 对真实 uvicorn 的讨论 HTTP 走查（55 断言）
+│   └── verify.sh               # 一键复跑 pytest + 两个走查 + 前端构建
 ├── backend/
 │   ├── requirements.txt
 │   ├── pytest.ini
-│   ├── conftest.py             # 每测试临时 SQLite + 种子 + TestClient
+│   ├── conftest.py             # 每测试临时 SQLite + 种子 + TestClient（启动自动播讨论世界）
 │   ├── app/
 │   │   ├── main.py             # FastAPI、异常处理、CORS、静态托管、启动播种
 │   │   ├── config.py / database.py / constants.py / security.py / clock.py
-│   │   ├── models.py           # 全部表与部分唯一索引（席位不变量）
+│   │   ├── models.py           # 全部表（含讨论 9 张表）与席位部分唯一索引
 │   │   ├── schemas.py / serializers.py / deps.py / visibility.py
 │   │   ├── anonymity.py        # 身份夹带扫描（实名/机构/邮箱/电话/身份栏目）
-│   │   ├── services.py         # 状态机与全部业务规则（原子占席、发放、完整性、撤稿、换人）
-│   │   ├── seed.py             # 9 个虚构账号 + 样例正文/图表/回避表
+│   │   ├── services.py         # 评审状态机与全部业务规则
+│   │   ├── discussion_rules.py     # 先审后发策略、禁发标记/手机号/辱骂/冒名确定性扫描、规则文案
+│   │   ├── discussion_service.py    # 讨论状态机、可见区间台账、提醒投递、举报/申辩/更正/查重/审计
+│   │   ├── discussion_serializers.py# 公开树/本人/编辑 DTO 与可见性强制过滤
+│   │   ├── discussion_seed.py       # ART-J2026-001 十二段样本 + T1–T6 演示世界（幂等）
+│   │   ├── discussion_scenario.py   # 讨论端到端剧本（55 检查，含 14 小时时序）
+│   │   ├── seed.py             # 13 个虚构账号（9 编务 + 4 读者）+ 样例正文/图表/回避表
 │   │   ├── scenario.py         # 可复用黄金剧本驱动（73 检查）
-│   │   └── routers/            # auth / demo / author / editor / reviewer / chief
-│   └── tests/                 # pytest 13 个用例
+│   │   └── routers/            # auth / demo / author / editor / reviewer / chief / discussion
+│   └── tests/                 # pytest 24 个用例（test_golden/seat_race/workflow_edges + test_discussion*）
 └── frontend/
     ├── package.json / vite.config.ts / tsconfig.json / index.html
     └── src/
-        ├── main.tsx / App.tsx / api.ts / auth.tsx / styles.css
-        ├── components/         # ui.tsx（徽章/卡片/标签页/模态/useAsync）、Figures.tsx
-        └── pages/             # Login、CalendarPage、AuthorDashboard/Detail、
-                               # EditorDashboard/Detail、ReviewerDashboard/Detail、
-                               # ChiefDashboard/ChiefWorkspace
+        ├── main.tsx / App.tsx / api.ts / auth.tsx / styles.css / discussion.ts
+        ├── components/         # ui.tsx、Figures.tsx、discussion.tsx（递归楼层/引用/举报弹窗/回复框）、InboxBell.tsx
+        └── pages/             # Login、CalendarPage、AuthorDashboard/Detail/AuthorReplyPage、
+                               # EditorDashboard/Detail/EditorDutyQueuePage、
+                               # ReviewerDashboard/Detail、ChiefDashboard/ChiefWorkspace、
+                               # DiscussionPage、ReportDefensePage、InboxPage
 ```
 
-## 七、安全与边界说明
+## 八、安全与边界说明
 
 - **保密隔离在服务端强制执行**：作者侧序列化器（`serializers.author_*`）只挑选公开字段；
   `confidential_note`、`reviewer_recommendation`、`editor_review_note`、审稿人真实身份不进入任何作者 DTO；
   共享时间线按角色在 `visibility.py` 二次脱敏。测试用唯一保密标记串扫描作者全部接口响应。
-- **权限**：会话令牌表认证；角色依赖 + 稿件归属/当前责任编辑实时校验；换人后旧编辑立即 403。
+- **讨论区隔离同样在输出层强制**：公开树只输出 `public/removed` 且祖先链全部公开/占位的节点；
+  被移除帖只返回带原因的占位，原内容/作者不进任何读者 DTO；举报 `evidence_text`、举报人身份、
+  帖子作者的审稿角色与完整内容只进 `/api/discussion/editor/*`（`require_roles("editor")`）；
+  作者答复标记由 `article_authors` 表 + 稿件通讯作者实时计算，正文自称作者只触发身份不符提示，不改变标记。
+- **内容准入边界如实声明**：本平台只实现“先审后发”一种方式，所有投稿入口与作者回复受同一约束；
+  规则扫描仅覆盖明确虚构禁发标记与少量确定性特征，不宣称能识别未知违规，也不承诺“任何违规都从未公开”
+  （已公开后处置的帖子存在真实可见区间，台账记录起止；删除/驳回不保证已见者遗忘）。
+- **权限**：会话令牌表认证；角色依赖 + 稿件归属/当前责任编辑实时校验；换人后旧编辑立即 403；
+  讨论编辑端点仅 editor 角色；申辩仅被举报帖作者本人；提醒仅本人可标记已读。
 - **数据不变量**：稿件版本与报告只增不改；每轮 `(round_id, slot_no)` 对正式任务建 SQLite 部分唯一索引，
-  接受流程在每轮锁内“计数→占席”并捕获 `IntegrityError` 兜底并发。
-- **时钟**：模拟时间只进不退（重置演示数据除外），所有时间戳取时钟；超时由推进时钟/显式接口清扫。
-- 本系统为教学/验收用本地虚构平台：无真实邮件、无外部数据库、无任何自动评分或学术评价；
+  接受流程在每轮锁内“计数→占席”并捕获 `IntegrityError` 兜底并发；讨论帖不物理删除（移除=状态+占位），
+  可见区间只追加，重复投稿以内容哈希 + 本人 + 同文活跃状态 409 拦截。
+- **时钟**：模拟时间只进不退（重置演示数据除外），所有时间戳取时钟；讨论种子剧本使用显式虚构时间戳以确定性复现 19:00/19:10/次日 09:00。
+- 本系统为教学/验收用本地虚构平台：无真实邮件、无外部数据库、无任何自动评分或学术评价、不接模型内容识别；
   口令与账号仅存在于本地 SQLite 种子中，不应作为任何生产配置。

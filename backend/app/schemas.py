@@ -106,3 +106,55 @@ class WithdrawIn(BaseModel):
 
 class ResetIn(BaseModel):
     confirm: bool = False
+
+
+# ============================================================
+# 文章讨论与值班办理（feature-5）
+# ============================================================
+
+class DiscussionPostIn(BaseModel):
+    content: str = Field(min_length=2, max_length=4000)
+    parent_id: int | None = None
+    cite_paragraph_id: int | None = None
+    cite_post_id: int | None = None
+    cite_quote: str = ""
+    question_items: list[str] = []          # 顶层问题的条目（逐项答复用）
+    answer_item_no: int | None = None       # 作者答复指向的问题条目序号（0 起）
+
+
+class DiscussionReportIn(BaseModel):
+    category: str = Field(pattern="^(privacy|abuse|confidential|impersonation|spam|other)$")
+    reason_detail: str = Field(min_length=2, max_length=2000)
+    evidence_text: str = ""
+    pause_requested: bool = False
+
+
+class DefenseIn(BaseModel):
+    content: str = Field(min_length=2, max_length=3000)
+    evidence_text: str = ""
+
+
+class ModeratePostIn(BaseModel):
+    reason: str = ""
+    note: str = ""
+
+
+class ResolveReportIn(BaseModel):
+    verdict: str = Field(pattern="^(upheld|dismissed)$")
+    note: str = ""
+    post_action: str = Field(default="none", pattern="^(none|restore|remove|hide)$")
+
+
+class CorrectionIn(BaseModel):
+    paragraph_id: int
+    proposed_text: str = Field(min_length=10, max_length=4000)
+    reason: str = ""
+
+
+class CorrectionReviewIn(BaseModel):
+    decision: str = Field(pattern="^(approved|rejected)$")
+    note: str = ""
+
+
+class NoticeReadIn(BaseModel):
+    all: bool = False

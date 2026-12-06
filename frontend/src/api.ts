@@ -26,7 +26,7 @@ export function getStoredUser(): UserInfo | null {
 export interface UserInfo {
   id: number
   username: string
-  role: 'author' | 'editor' | 'reviewer' | 'chief'
+  role: 'author' | 'editor' | 'reviewer' | 'chief' | 'reader'
   role_label: string
   display_name: string
   institution: string

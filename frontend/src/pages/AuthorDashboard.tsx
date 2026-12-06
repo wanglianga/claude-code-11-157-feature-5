@@ -27,6 +27,15 @@ export default function AuthorDashboard() {
       </div>
 
       {error && <Banner kind="error">{error}</Banner>}
+
+      <div className="disc-entry-strip" onClick={() => nav('/author/discussion')}>
+        <div>
+          <b>文章公开讨论 · 作者逐项答复与段落更正</b>
+          <div className="small muted">J2026-001 已挂独立公开文章样本 ART-J2026-001（12 个编号段落）；读者实名提问，你可按条目答复，作者标记以作者表为准；回复同样先经值班编辑审看。</div>
+        </div>
+        <Button size="sm" variant="secondary" onClick={(e) => { e.stopPropagation(); nav('/author/discussion') }}>进入逐项答复 →</Button>
+      </div>
+
       {loading ? <Loading /> : !data?.manuscripts.length ? <Empty text="还没有投稿，点击右上角“新建投稿”开始。" /> : (
         <div className="item-list">
           {data.manuscripts.map((m) => (

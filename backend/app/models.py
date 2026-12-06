@@ -400,3 +400,219 @@ class PrepDraftVersion(Base):
     at = Column(String(32), nullable=False)
 
     draft = relationship("PrepDraft", back_populates="versions")
+
+
+# ============================================================
+# 文章公开讨论 + 编辑值班办理（feature-5）
+#
+# 隔离原则：
+# - 讨论树（DiscussionPost）与编辑内部处置记录（ModerationAction /
+#   DiscussionReport.evidence_text）分表存放；公开序列化器绝不输出
+#   举报人防身证明、审稿人真实身份映射或被移除原帖内容。
+# - 帖子只增不删内容行：移除改为 status=removed + 占位，原内容仅授权编辑可见。
+# - 每次公开/暂隐/恢复/移除都写 PostVisibilityInterval，记录可见起止。
+# ============================================================
+
+class Article(Base):
+    """挂在主任务已接收稿件上的独立公开文章样本（带稳定段落号）。"""
+    __tablename__ = "discussion_articles"
+
+    id = Column(Integer, primary_key=True)
+    manuscript_id = Column(Integer, ForeignKey("manuscripts.id"), nullable=False, unique=True, index=True)
+    code = Column(String(32), unique=True, nullable=False, index=True)   # 如 ART-J2026-001
+    title = Column(String(256), nullable=False)
+    direction = Column(String(128), nullable=False, default="")
+    summary = Column(Text, default="")
+    admission_mode = Column(String(24), nullable=False, default="pre_moderation")
+    policy_version = Column(String(32), nullable=False, default="discussion-policy-v1")
+    published_at = Column(String(32), nullable=False)
+    created_at = Column(String(32), nullable=False)
+    updated_at = Column(String(32), nullable=False)
+
+    paragraphs = relationship("ArticleParagraph", back_populates="article",
+                               order_by="ArticleParagraph.sort_order")
+    authors = relationship("ArticleAuthor", back_populates="article")
+
+
+class ArticleParagraph(Base):
+    """公开文章的编号段落；更正只改 current content 并留 ParagraphCorrection 快照。"""
+    __tablename__ = "article_paragraphs"
+
+    id = Column(Integer, primary_key=True)
+    article_id = Column(Integer, ForeignKey("discussion_articles.id"), nullable=False, index=True)
+    para_no = Column(String(16), nullable=False)          # P01 / P02 ...
+    label = Column(String(32), nullable=False)              # 第 1 段
+    content = Column(Text, nullable=False)                # 当前正文（获准更正后更新）
+    sort_order = Column(Integer, nullable=False, default=0)
+    created_at = Column(String(32), nullable=False)
+    updated_at = Column(String(32), nullable=False)
+
+    article = relationship("Article", back_populates="paragraphs")
+
+    __table_args__ = (
+        UniqueConstraint("article_id", "para_no", name="uq_article_para_no"),
+    )
+
+
+class ArticleAuthor(Base):
+    """该文作者表：只有 user_id 命中此表（或稿件通讯作者）的账号才显示作者答复标记。"""
+    __tablename__ = "article_authors"
+
+    id = Column(Integer, primary_key=True)
+    article_id = Column(Integer, ForeignKey("discussion_articles.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    name_snapshot = Column(String(64), nullable=False)
+    role_label = Column(String(64), nullable=False, default="作者")
+    is_corresponding = Column(Boolean, default=False, nullable=False)
+
+    article = relationship("Article", back_populates="authors")
+
+    __table_args__ = (
+        UniqueConstraint("article_id", "user_id", name="uq_article_author_user"),
+    )
+
+
+class ParagraphCorrection(Base):
+    """简单更正文段办理：作者申请 → 值班编辑核准/驳回；核准后段落更新，旧文留档。"""
+    __tablename__ = "paragraph_corrections"
+
+    id = Column(Integer, primary_key=True)
+    article_id = Column(Integer, ForeignKey("discussion_articles.id"), nullable=False, index=True)
+    paragraph_id = Column(Integer, ForeignKey("article_paragraphs.id"), nullable=False, index=True)
+    proposed_by_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    old_text = Column(Text, nullable=False)               # 申请时段落原文快照
+    proposed_text = Column(Text, nullable=False)          # 拟更正为
+    reason = Column(Text, default="")
+    status = Column(String(16), nullable=False, default="pending", index=True)
+    reviewer_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    review_note = Column(Text, default="")
+    created_at = Column(String(32), nullable=False)
+    reviewed_at = Column(String(32), nullable=True)
+
+
+class DiscussionPost(Base):
+    """讨论树节点（主帖/跟帖/作者逐项答复）。行不物理删除；移除走 status=removed 占位。"""
+    __tablename__ = "discussion_posts"
+
+    id = Column(Integer, primary_key=True)
+    article_id = Column(Integer, ForeignKey("discussion_articles.id"), nullable=False, index=True)
+    parent_id = Column(Integer, ForeignKey("discussion_posts.id"), nullable=True, index=True)
+    root_id = Column(Integer, nullable=True, index=True)          # 顶层主帖 id（根节点=自身 id）
+    depth = Column(Integer, nullable=False, default=0)
+
+    author_user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    author_name_snapshot = Column(String(64), nullable=False)     # 发言当时的实名署名
+    author_role_snapshot = Column(String(16), nullable=False, default="reader")  # 仅编辑内部可见
+
+    content = Column(Text, nullable=False)
+    content_hash = Column(String(64), nullable=False, index=True)  # 归一化内容哈希，查重
+    demo_tag = Column(String(48), default="", index=True)          # 演示剧本标记（幂等/审计）
+
+    # 引用：段落（含发言当时原文快照）或已有帖子（含引文快照）
+    cite_paragraph_id = Column(Integer, ForeignKey("article_paragraphs.id"), nullable=True)
+    cite_post_id = Column(Integer, ForeignKey("discussion_posts.id"), nullable=True)
+    cite_quote = Column(Text, default="")                          # 发言当时引用的原文/引文
+
+    # 结构化“逐项答复”：主帖可带问题条目；作者答复指向 answer_item_no
+    question_items_json = Column(Text, default="[]")
+    answer_item_no = Column(Integer, nullable=True)
+
+    status = Column(String(16), nullable=False, default="pending", index=True)
+    rule_flags_json = Column(Text, default="[]")     # 确定性规则命中 [{code,label,match}]
+    flagged = Column(Boolean, default=False, nullable=False)
+
+    moderation_note = Column(Text, default="")        # 最新公开处置说明（公开-safe）
+    moderator_id = Column(Integer, nullable=True)
+    moderated_at = Column(String(32), nullable=True)
+    hidden_reason = Column(Text, default="")
+    removed_reason = Column(Text, default="")
+    visible_first_at = Column(String(32), nullable=True)
+
+    created_at = Column(String(32), nullable=False, index=True)
+    updated_at = Column(String(32), nullable=False)
+
+
+class PostVisibilityInterval(Base):
+    """可见起止台账：每次进入公开记一段 [visible_from, visible_to]；暂隐/移除闭合。"""
+    __tablename__ = "discussion_visibility_intervals"
+
+    id = Column(Integer, primary_key=True)
+    post_id = Column(Integer, ForeignKey("discussion_posts.id"), nullable=False, index=True)
+    state = Column(String(16), nullable=False, default="public")
+    visible_from = Column(String(32), nullable=False)
+    visible_to = Column(String(32), nullable=True)
+    open_reason = Column(Text, default="")
+    close_reason = Column(Text, default="")
+    actor_id = Column(Integer, nullable=True)
+    created_at = Column(String(32), nullable=False)
+
+
+class DiscussionReport(Base):
+    """举报单。reason_detail/evidence_text 为举报材料，仅授权编辑接口序列化。"""
+    __tablename__ = "discussion_reports"
+
+    id = Column(Integer, primary_key=True)
+    article_id = Column(Integer, ForeignKey("discussion_articles.id"), nullable=False, index=True)
+    post_id = Column(Integer, ForeignKey("discussion_posts.id"), nullable=False, index=True)
+    reporter_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    category = Column(String(32), nullable=False)
+    reason_detail = Column(Text, default="")
+    evidence_text = Column(Text, default="")                 # 举报人私密证明：编辑专属
+    pause_requested = Column(Boolean, default=False, nullable=False)
+    self_reported = Column(Boolean, default=False, nullable=False)
+
+    status = Column(String(16), nullable=False, default="open", index=True)
+    verdict = Column(String(16), default="")                  # upheld / dismissed
+    resolution_note = Column(Text, default="")
+    handler_id = Column(Integer, nullable=True)
+    created_at = Column(String(32), nullable=False, index=True)
+    handled_at = Column(String(32), nullable=True)
+
+    defenses = relationship("ReportDefense", back_populates="report", order_by="ReportDefense.id")
+
+
+class ReportDefense(Base):
+    """发帖者补证申辩（举报材料的一部分，仅编辑与举报人/申辩人可见其自身关联）。"""
+    __tablename__ = "discussion_defenses"
+
+    id = Column(Integer, primary_key=True)
+    report_id = Column(Integer, ForeignKey("discussion_reports.id"), nullable=False, index=True)
+    post_id = Column(Integer, ForeignKey("discussion_posts.id"), nullable=False, index=True)
+    author_user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    content = Column(Text, nullable=False)
+    evidence_text = Column(Text, default="")
+    created_at = Column(String(32), nullable=False)
+
+    report = relationship("DiscussionReport", back_populates="defenses")
+
+
+class ModerationAction(Base):
+    """编辑内部处置流水（与公开讨论树分开的值班办理记录）。"""
+    __tablename__ = "discussion_moderation_actions"
+
+    id = Column(Integer, primary_key=True)
+    article_id = Column(Integer, ForeignKey("discussion_articles.id"), nullable=False, index=True)
+    post_id = Column(Integer, ForeignKey("discussion_posts.id"), nullable=True, index=True)
+    report_id = Column(Integer, ForeignKey("discussion_reports.id"), nullable=True, index=True)
+    correction_id = Column(Integer, ForeignKey("paragraph_corrections.id"), nullable=True)
+    action = Column(String(32), nullable=False)
+    actor_id = Column(Integer, nullable=True)
+    actor_name = Column(String(64), default="")
+    reason = Column(Text, default="")
+    detail_json = Column(Text, default="{}")
+    at = Column(String(32), nullable=False, index=True)
+
+
+class InboxNotice(Base):
+    """站内收件箱提醒：每条提醒明确投递到哪个用户收件箱及时间/已读状态。"""
+    __tablename__ = "discussion_inbox_notices"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    kind = Column(String(32), nullable=False)
+    title = Column(String(256), nullable=False)
+    body = Column(Text, default="")
+    ref_type = Column(String(32), default="")               # post / report / correction
+    ref_id = Column(Integer, nullable=True)
+    created_at = Column(String(32), nullable=False, index=True)
+    read_at = Column(String(32), nullable=True)

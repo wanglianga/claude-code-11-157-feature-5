@@ -70,10 +70,11 @@ from app.serializers import loads_json
 
 
 class WorkflowError(Exception):
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, data: dict | None = None):
         super().__init__(message)
         self.message = message
         self.status = status
+        self.data = data or {}
 
 
 # 每轮一把进程内锁，串行化“计数→占席”，配合数据库部分唯一索引兜底跨进程/双提交

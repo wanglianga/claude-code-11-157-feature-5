@@ -34,8 +34,9 @@ def scrub(text: str, tokens: list[str], replacement: str = "***") -> str:
 
 def masked_event_dicts(db: Session, events, role: str) -> list[dict]:
     dicts = [event_dict(e) for e in events]
-    if role == "author":
-        # 作者视角：隐藏审稿人真实姓名/机构，统一为“匿名审稿人”
+    if role in ("author", "reader"):
+        # 作者与公开讨论读者视角：隐藏审稿人真实姓名/机构，统一为“匿名审稿人”。
+        # 读者是公开讨论区的外部实名账号，同样不得借时间线读到原审稿人身份映射。
         tokens = _tokens_for(db, ["reviewer"])
         for d in dicts:
             if d.get("role") == "reviewer":

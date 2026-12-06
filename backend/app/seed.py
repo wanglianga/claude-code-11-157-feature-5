@@ -34,6 +34,11 @@ ACCOUNTS = [
     ("rev_zhao", "reviewer", "赵启铭", "北辰大学计算机学院", "副教授", ["人机交互", "可视化评估", "用户实验"]),
     ("rev_sun", "reviewer", "孙岚", "西江财经大学统计学院", "教授", ["统计图形", "数据可视化", "统计方法"]),
     ("rev_he", "reviewer", "何静姝", "墨川出版社数字出版部", "编审", ["期刊编辑", "图表规范", "科技出版"]),
+    # —— 文章公开讨论区的本地实名绑定读者（feature-5）——
+    ("reader_su", "reader", "苏晚晴", "清江大学数据科学学院", "博士研究生 · 实名读者", ["文献计量", "统计方法"]),
+    ("reader_lu", "reader", "陆知行", "临川师范大学传播学院", "青年教师 · 实名读者", ["科学传播", "可视化"]),
+    ("reader_jiang", "reader", "江离", "《知识传播评论》编辑部", "学术传播从业者 · 实名读者", ["学术出版", "读者研究"]),
+    ("reader_meng", "reader", "孟青", "岳州市图书馆", "馆员 · 实名读者", ["信息资源", "学术评价"]),
 ]
 
 PAPER_TITLE = "科研论文中图表的证据功能与可读性评估——基于120篇信息可视化论文的混合研究"
@@ -297,7 +302,11 @@ def reset_demo() -> dict:
     init_db()
     db = SessionLocal()
     try:
-        return seed_all(db, reset=True)
+        info = seed_all(db, reset=True)
+        # 重置后一并重建文章讨论与值班办理演示世界
+        from app.discussion_seed import seed_discussion_world
+        info["discussion"] = seed_discussion_world(db)
+        return info
     finally:
         db.close()
 
